@@ -27,24 +27,24 @@ release:
 polling:
   catchup_window_hours: 72
 
+# One entry per query. Every card a source creates goes to its project: a
+# project:<name> label in the coordination repository. Its type decides the
+# settings it needs; jira is the only type so far.
 sources:
-  jira:
-    enabled: true
+  - name: checkout-bugs
+    type: jira
+    project: applicattion-abc
     base_url: "https://example.atlassian.net"
     interval_minutes: 5
     lookback_minutes: 15
-    jql: 'project in (EXAMPLE) AND issuetype in (Bug, Task) ORDER BY updated DESC'
-  datadog:
-    enabled: false
-    site: datadoghq.com
+    jql: 'project = CHECKOUT AND issuetype = Bug ORDER BY updated DESC'
+  - name: search-tasks
+    type: jira
+    project: applicattion-cde
+    base_url: "https://example.atlassian.net"
     interval_minutes: 5
     lookback_minutes: 15
-    monitor_tags: []
-  slack:
-    enabled: false
-    interval_minutes: 5
-    lookback_minutes: 15
-    channels: {}
+    jql: 'project = SEARCH AND labels = agent ORDER BY updated DESC'
 
 tiers: [light, medium, heavy]
 efforts: [low, medium, high]

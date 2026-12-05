@@ -68,12 +68,14 @@
       "default": {}
     },
     "sources": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "jira": { "$ref": "#/$defs/jira" },
-        "datadog": { "$ref": "#/$defs/datadog" },
-        "slack": { "$ref": "#/$defs/slack" }
+      "description": "Each source is one query and the Kraken project its cards go to. Its type decides what else it needs.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "discriminator": { "propertyName": "type" },
+        "oneOf": [{ "$ref": "#/$defs/jira" }]
       }
     },
     "tiers": { "$ref": "#/$defs/nonEmptyStrings" },
@@ -165,37 +167,28 @@
       "minItems": 1,
       "items": { "type": "string", "minLength": 1 }
     },
+    "sourceName": {
+      "description": "Names the source in logs and reports. Unique among sources.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "project": {
+      "description": "The Kraken project the source's cards go to, as in its project:<name> label.",
+      "type": "string",
+      "pattern": "^[^\\s`]+$"
+    },
     "jira": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["enabled", "base_url", "interval_minutes", "lookback_minutes", "jql"],
+      "required": ["name", "type", "project", "base_url", "interval_minutes", "lookback_minutes", "jql"],
       "properties": {
-        "enabled": { "type": "boolean" },
+        "name": { "$ref": "#/$defs/sourceName" },
+        "type": { "const": "jira" },
+        "project": { "$ref": "#/$defs/project" },
         "base_url": { "type": "string", "format": "uri" },
         "interval_minutes": { "type": "number", "exclusiveMinimum": 0 },
         "lookback_minutes": { "type": "number", "exclusiveMinimum": 0 },
         "jql": { "type": "string", "minLength": 1 }
-      }
-    },
-    "datadog": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean", "default": false },
-        "site": { "type": "string", "minLength": 1 },
-        "interval_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "lookback_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "monitor_tags": { "type": "array", "items": { "type": "string" } }
-      }
-    },
-    "slack": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean", "default": false },
-        "interval_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "lookback_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "channels": { "type": "object", "additionalProperties": true }
       }
     },
     "activeHours": {
