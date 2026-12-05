@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
 
+import manifest from "../../package.json" with { type: "json" };
 import { INBOX, World } from "../support/world.js";
 
 const labels = (issue) => issue.labels.map(({ name }) => name);
@@ -39,7 +40,7 @@ test("an approved card becomes a Kraken task built only from what the owner saw"
     "",
     `Source: jira:APP-1 — ${world.jira.url}/browse/APP-1`,
     "",
-    "Released by @owner from https://github.com/owner/inbox/issues/1 (mr-jones 0.1.0)",
+    `Released by @owner from https://github.com/owner/inbox/issues/1 (mr-jones ${manifest.version})`,
   ].join("\n"));
   assert.deepEqual(labels(task), ["kraken-task", "project:product", "tier:light", "effort:low", "source:jira"]);
   assert.deepEqual(card.comments, [`Released to Kraken: ${task.html_url}`]);
