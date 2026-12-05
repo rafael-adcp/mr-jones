@@ -172,6 +172,23 @@ npm start
 
 The tests are end to end: they run the real service and gate against a fake Jira, GitHub and triage CLI, so they keep passing when the code behind them is refactored. `npm test` fails below 100% line, branch or function coverage. No credentials, installed CLI, or internet access are required.
 
+## Run in Docker
+
+Optional. A container keeps Mr Jones and `pi` away from the rest of your machine: your home folder, SSH keys, `gh` login and other repositories. You need Docker with Compose, plus `.env` and `mr-jones.yml` from the setup above; Node.js and `pi` come in the image.
+
+Sign in to `pi` once, with your provider's name in place of `PROVIDER`. The sign-in stays in a Docker volume, apart from your own `~/.pi`.
+
+```sh
+docker compose build
+docker compose run --rm mr-jones pi auth login PROVIDER --no-browser
+docker compose run --rm mr-jones node src/service.js --once
+docker compose up -d
+```
+
+Follow it with `docker compose logs -f`. After editing `.env` or `mr-jones.yml`, run `docker compose restart`.
+
+The container runs without root, capabilities or a writable filesystem, except for `/tmp` and the `pi` volume. It does not protect the credentials it uses: `pi` shares the container with `.env`, which also stays readable on your machine, and outbound network access is open.
+
 ## Configuration and credentials
 
 `schema/config.schema.json` covers the stable top-level configuration shape. Deferred sections are optional and retain safe defaults. `schema/triage.schema.json` is the data contract for model output.

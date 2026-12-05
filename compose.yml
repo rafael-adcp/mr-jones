@@ -1,0 +1,17 @@
+services:
+  mr-jones:
+    build: .
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    volumes:
+      # Its own sign-in: never mount your ~/.pi here.
+      - pi:/home/node/.pi
+      - { type: bind, source: ./.env, target: /app/.env, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: ./mr-jones.yml, target: /app/mr-jones.yml, read_only: true, bind: { create_host_path: false } }
+
+volumes:
+  pi:

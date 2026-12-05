@@ -1,0 +1,6 @@
+# Only what the image needs, so no credential can reach a layer.
+*
+!package.json
+!package-lock.json
+!schema
+!src
