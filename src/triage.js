@@ -54,20 +54,20 @@ export class Triage {
   /** Never fails: without a usable answer, the owner writes the draft. */
   async draft(candidate) {
     try {
-      return this.#triaged(candidate, parse(await this.#cli.ask(triagePrompt(candidate, this.#config))));
+      return this.#triaged(parse(await this.#cli.ask(triagePrompt(candidate, this.#config))));
     } catch (error) {
       return this.#untriaged(candidate, error.message);
     }
   }
 
-  #triaged(candidate, answer) {
+  #triaged(answer) {
     assertSchema(answer);
     const text = sanitized(answer);
     assertUsable(text);
-    const allowed = { project: candidate.project, actor: null, ...this.#levels(answer) };
+    const allowed = { actor: null, ...this.#levels(answer) };
     const dropped = Object.keys(allowed).filter((field) => answer[field] && answer[field] !== allowed[field]);
     if (dropped.length) text.risk_notes.push(`Dropped model values that are not allowed: ${dropped.join(", ")}.`);
-    return { ...text, ...allowed, kind: answer.kind, labels: [] };
+    return { ...text, ...allowed, project: null, kind: answer.kind, labels: [] };
   }
 
   #untriaged({ title, kind_hint }, error) {

@@ -26,7 +26,6 @@ export function triageAnswer(changes = {}) {
     kind: "bug",
     goal: "Login works after a redirect.",
     acceptance: ["`npm test -- login` passes."],
-    project: "product",
     actor: null,
     tier: "light",
     effort: "low",
@@ -53,7 +52,6 @@ export class World {
     const world = new World();
     world.jira = await new FakeJira().start();
     world.github = await new FakeGitHub().start();
-    // Kraken's own labels: `other` is a project of the config, never of Kraken.
     world.github.defineLabel(KRAKEN, "kraken-task");
     world.github.defineLabel(KRAKEN, "project:product");
     t.after(() => world.#destroy());
@@ -183,8 +181,6 @@ export class World {
           jql: "project = APP ORDER BY updated DESC",
         },
       },
-      rules: [{ name: "bugs", when: { source: "jira", kind_hint: "bug" }, project: "product" }],
-      projects: { product: { description: "The web app" }, other: { description: "Another system" } },
       tiers: ["light", "medium", "heavy"],
       efforts: ["low", "medium", "high"],
       llm: { runner: "pi", args: ["--model", "test-model"], timeout_seconds: 20 },

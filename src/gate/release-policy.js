@@ -31,6 +31,7 @@ function hazards(section, text) {
  * project no worker watches, with nothing to restate on either side.
  */
 async function unknownProject({ project }, kraken) {
+  if (project === "none") return ["no project was chosen: replace `none` in the card's Project with one Kraken routes"];
   const label = `${PROJECT_LABEL}${project}`;
   return await kraken.definesLabel(label) ? [] : [`${label} is not a label in the coordination repository`];
 }

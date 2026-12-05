@@ -21,7 +21,6 @@ function enabledSources({ sources }) {
 function pipelineFor(config) {
   return new Pipeline({
     inbox: new Repository(config.inbox_repo, gitHubApi(process.env.MRJONES_GITHUB_TOKEN)),
-    rules: config.rules,
     triage: new Triage(new TriageCli(config.llm), config),
   });
 }

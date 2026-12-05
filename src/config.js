@@ -14,14 +14,8 @@ function assertSchema(config) {
   throw new Error(`Invalid mr-jones.yml: ${ajv.errorsText(matchesSchema.errors, { dataVar: "" })}`);
 }
 
-function assertKnownProjects({ rules, projects }) {
-  const lost = rules.find(({ project }) => !Object.hasOwn(projects, project));
-  if (lost) throw new Error(`Rule "${lost.name}" refers to unknown project "${lost.project}"`);
-}
-
 export async function loadConfig(path) {
   const config = yaml.load(await readFile(path, "utf8"));
   assertSchema(config);
-  assertKnownProjects(config);
   return config;
 }
