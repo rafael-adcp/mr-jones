@@ -1,0 +1,36 @@
+# Lives in your private inbox repository. See the README of rafael-adcp/mr-jones.
+name: Mr Jones
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  issues: write
+
+jobs:
+  gate:
+    if: vars.MRJONES_ENABLED == 'true' && (github.event.label.name == 'release' || github.event.label.name == 'locker')
+    runs-on: ubuntu-latest
+    steps:
+      # A full commit, so new code runs here only after you merge Dependabot's update.
+      - uses: rafael-adcp/mr-jones@COMMIT_SHA # v0.1.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The only credential that can create Kraken tasks.
+          MRJONES_COORDINATION_TOKEN: ${{ secrets.MRJONES_COORDINATION_TOKEN }}
+          MRJONES_APPROVER_TEAM_TOKEN: ${{ secrets.MRJONES_APPROVER_TEAM_TOKEN }}
+          MRJONES_CARD_KEY: ${{ secrets.MRJONES_CARD_KEY }}
+          MRJONES_ENABLED: ${{ vars.MRJONES_ENABLED }}
+          MRJONES_DRY_RUN: ${{ vars.MRJONES_DRY_RUN }}
+          MRJONES_COORDINATION_REPO: ${{ vars.MRJONES_COORDINATION_REPO }}
+          MRJONES_APPROVERS: ${{ vars.MRJONES_APPROVERS }}
+          MRJONES_APPROVER_TEAM: ${{ vars.MRJONES_APPROVER_TEAM }}
+          MRJONES_PROJECTS: ${{ vars.MRJONES_PROJECTS }}
+          MRJONES_TIERS: ${{ vars.MRJONES_TIERS }}
+          MRJONES_EFFORTS: ${{ vars.MRJONES_EFFORTS }}
+          MRJONES_ACTORS: ${{ vars.MRJONES_ACTORS }}
+          MRJONES_REQUIRE_SIGNATURE: ${{ vars.MRJONES_REQUIRE_SIGNATURE }}
+          MRJONES_REQUIRE_KNOWN_EDITOR: ${{ vars.MRJONES_REQUIRE_KNOWN_EDITOR }}
+          MRJONES_INCLUDE_ACTOR: ${{ vars.MRJONES_INCLUDE_ACTOR }}
+          MRJONES_INCLUDE_RETROSPECTIVE: ${{ vars.MRJONES_INCLUDE_RETROSPECTIVE }}

@@ -6,7 +6,7 @@ coverage/
 .env
 .env.*
 !.env.example
-mr-jones.yml
+/mr-jones.yml
 
 # Runtime-only state (introduced in Phase 2).
 .mr-jones.lock
