@@ -9,7 +9,6 @@
     "kind",
     "goal",
     "acceptance",
-    "project",
     "actor",
     "tier",
     "effort",
@@ -29,7 +28,6 @@
       "maxItems": 30,
       "items": { "type": "string", "minLength": 1, "maxLength": 1000 }
     },
-    "project": { "type": ["string", "null"], "maxLength": 160 },
     "actor": { "type": ["string", "null"], "maxLength": 160 },
     "tier": { "type": "string", "maxLength": 80 },
     "effort": { "type": "string", "maxLength": 80 },

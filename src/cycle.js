@@ -1,12 +1,11 @@
 import { log } from "./log.js";
 
-const COUNTERS = { created: "cards_created", duplicate: "duplicates", ignored: "ignored", failed: "errors" };
+const COUNTERS = { created: "cards_created", duplicate: "duplicates", failed: "errors" };
 
 class SourceReport {
   outcome = "success";
   cards_created = 0;
   duplicates = 0;
-  ignored = 0;
   errors = 0;
 
   count(outcome) {

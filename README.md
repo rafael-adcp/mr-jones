@@ -59,7 +59,7 @@ nvm use $(cat .nvmrc)
 npm install
 ```
 
-**2. Create your configuration**, then replace its placeholders. Keep source rules narrow: the first matching rule wins and non-matches are ignored.
+**2. Create your configuration**, then replace its placeholders. Each source's own query decides what is carded: every ticket the Jira JQL returns becomes a card, so keep it narrow, and add another source rather than a filter.
 
 ```sh
 cp mr-jones.example.yml mr-jones.yml
@@ -117,7 +117,7 @@ gh secret set MRJONES_COORDINATION_TOKEN
 
 To also require membership of a team, set the variable `MRJONES_APPROVER_TEAM` to `ORG/TEAM_SLUG` and the secret `MRJONES_APPROVER_TEAM_TOKEN` to a token with only Organization Members: read.
 
-**The inbox keeps no list of projects.** A card is released only if its `Project` is already a `project:<name>` label in the coordination repository — the very label that routes the task to a worker. Adding a project means creating that label where it is used, plus a description in `mr-jones.yml` for triage. Nothing to restate in the inbox, and nothing the gate can invent.
+**The inbox keeps no list of projects.** A card is released only if its `Project` is already a `project:<name>` label in the coordination repository — the very label that routes the task to a worker. Triage never picks one: every card starts as `Project: \`none\``, and you replace `none` with the project before adding `release`. Adding a project means creating that label in the coordination repository and nothing else. Nothing to restate in the inbox or in `mr-jones.yml`, and nothing the gate can invent.
 
 ```sh
 gh -R OWNER/kraken-tasks label create "project:example-project" --color 5319E7 --description "Scopes a task to example-project"

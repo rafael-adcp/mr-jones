@@ -46,18 +46,6 @@ sources:
     lookback_minutes: 15
     channels: {}
 
-# First matching rule wins. Candidates with no match are ignored.
-rules:
-  - name: jira-bugs
-    when:
-      source: jira
-      kind_hint: bug
-    project: example-project
-
-projects:
-  example-project:
-    description: "Replace with a concise description of the project."
-
 tiers: [light, medium, heavy]
 efforts: [low, medium, high]
 

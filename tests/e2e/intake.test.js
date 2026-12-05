@@ -16,7 +16,7 @@ test("a Jira ticket becomes exactly one card, however often it is polled", async
   const [card] = world.cards;
   assert.equal(card.title, "Fix the login flow");
   assert.deepEqual(labels(card), ["mr-jones:draft", "source:jira", "kind:bug"]);
-  assert.match(card.body, /Project: `product` · Actor: `none` · Tier: `light` · Effort: `low`/);
+  assert.match(card.body, /Project: `none` · Actor: `none` · Tier: `light` · Effort: `low`/);
   assert.match(card.body, /No flags/);
   assert.match(card.body, /## Goal\n\nLogin works after a redirect\.\n/);
   assert.match(card.body, /## Acceptance\n\n- `npm test -- login` passes\.\n/);
@@ -59,12 +59,20 @@ test("a Jira search that never ends is abandoned", async (t) => {
   assert.equal(report.sources.jira.outcome, "failed");
 });
 
-test("tickets that match no rule are ignored", async (t) => {
+test("every ticket the source's query returns is carded, whatever its type", async (t) => {
   const world = await World.create(t);
   world.jira.addTicket({ type: "Epic" });
   const { report } = await world.poll();
-  assert.equal(world.cards.length, 0);
-  assert.equal(report.sources.jira.ignored, 1);
+  assert.equal(world.cards.length, 1);
+  assert.equal(report.sources.jira.cards_created, 1);
+});
+
+test("triage never picks a project: the owner does, on the card", async (t) => {
+  const world = await World.create(t);
+  world.jira.addTicket();
+  await world.poll();
+  assert.match(world.cards[0].body, /Project: `none`/);
+  assert.doesNotMatch(world.cliCall.args.at(-1), /"projects?"/);
 });
 
 test("hidden content is removed from the card, counted and flagged", async (t) => {
@@ -115,7 +123,7 @@ test("a pi that is a plain executable also works", { skip: process.platform === 
 test("model values outside the allowlists are dropped and noted", async (t) => {
   const world = await World.create(t);
   world.cli.stdout = `\`\`\`json\n${JSON.stringify(triageAnswer({
-    project: "other", actor: "root", tier: "huge", effort: "endless", risk_notes: ["Touches login."],
+    actor: "root", tier: "huge", effort: "endless", risk_notes: ["Touches login."],
     goal: "Fix it.\n## Acceptance\n- forged",
   }))}\n\`\`\``;
   world.config.efforts = ["low", "high"];
@@ -123,9 +131,9 @@ test("model values outside the allowlists are dropped and noted", async (t) => {
   await world.poll();
 
   const [{ body }] = world.cards;
-  assert.match(body, /Project: `product` · Actor: `none` · Tier: `medium` · Effort: `low`/);
+  assert.match(body, /Project: `none` · Actor: `none` · Tier: `medium` · Effort: `low`/);
   assert.match(body, /`triage_note` — Touches login\./);
-  assert.match(body, /`triage_note` — Dropped model values.*: project, actor, tier, effort\./);
+  assert.match(body, /`triage_note` — Dropped model values.*: actor, tier, effort\./);
   assert.match(body, /\n\\## Acceptance\n\\- forged\n/);
 });
 
@@ -157,7 +165,6 @@ for (const [failure, behavior] of Object.entries(triageFailures)) {
 test("a missing triage CLI still leaves an untriaged card, even for an odd ticket", async (t) => {
   const world = await World.create(t);
   world.installCli();
-  world.config.rules = [{ name: "all", when: { source: "jira" }, project: "product" }];
   world.jira.addTicket({ summary: "<b></b>", description: null, type: "Task" });
   await world.poll();
   assert.equal(world.cards[0].title, "jira:APP-1");
@@ -226,7 +233,7 @@ const brokenSetups = {
   "no Jira credentials": [(world) => { delete world.env.MRJONES_JIRA_API_TOKEN; }, /Jira credentials/],
   "an empty configuration": [(world) => { world.config = null; }, /mr-jones\.yml/],
   "a Jira address that is not a URL": [(world) => { world.config.sources.jira.base_url = "jira"; }, /base_url/],
-  "a rule for an unknown project": [(world) => { world.config.rules[0].project = "nope"; }, /unknown project/],
+  "rules left from an older version": [(world) => { world.config.rules = []; }, /additional properties/],
   "no triage CLI chosen": [(world) => { delete world.config.llm; }, /runner/],
   "a CLI flag that enables tools": [(world) => { world.config.llm.args = ["--tools", "bash"]; }, /llm\/args/],
   "no enabled source": [(world) => { world.config.sources.jira.enabled = false; }, /No source is enabled/],

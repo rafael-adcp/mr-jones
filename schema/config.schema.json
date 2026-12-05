@@ -9,8 +9,6 @@
     "coordination_repo",
     "approvers",
     "sources",
-    "rules",
-    "projects",
     "tiers",
     "efforts",
     "llm"
@@ -76,36 +74,6 @@
         "jira": { "$ref": "#/$defs/jira" },
         "datadog": { "$ref": "#/$defs/datadog" },
         "slack": { "$ref": "#/$defs/slack" }
-      }
-    },
-    "rules": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["name", "when", "project"],
-        "properties": {
-          "name": { "type": "string", "minLength": 1 },
-          "when": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "source": { "type": "string" },
-              "kind_hint": { "type": ["string", "null"] }
-            }
-          },
-          "project": { "type": "string", "minLength": 1 }
-        }
-      }
-    },
-    "projects": {
-      "type": "object",
-      "minProperties": 1,
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["description"],
-        "properties": { "description": { "type": "string", "minLength": 1 } }
       }
     },
     "tiers": { "$ref": "#/$defs/nonEmptyStrings" },
