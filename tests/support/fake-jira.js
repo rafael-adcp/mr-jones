@@ -7,6 +7,8 @@ function adf(text) {
 
 export class FakeJira extends FakeServer {
   pageSize = 50;
+  /** Which tickets a search's JQL returns. By default, every one. */
+  matches = () => true;
   #tickets = [];
 
   addTicket({ key = "APP-1", summary = "Login fails", description = "It returns a 500.", type = "Bug" } = {}) {
@@ -22,14 +24,15 @@ export class FakeJira extends FakeServer {
   }
 
   respond({ path, query }) {
-    if (path === "/rest/api/3/search/jql") return [200, this.#page(Number(query.nextPageToken ?? 0))];
+    if (path === "/rest/api/3/search/jql") return [200, this.#page(query.jql, Number(query.nextPageToken ?? 0))];
     const ticket = this.#tickets.find(({ key }) => path === `/rest/api/3/issue/${key}`);
     return ticket ? [200, ticket] : [404, {}];
   }
 
-  #page(start) {
+  #page(jql, start) {
+    const tickets = this.#tickets.filter((ticket) => this.matches(jql, ticket));
     const end = start + this.pageSize;
-    const more = end < this.#tickets.length || this.pageSize === 0;
-    return { issues: this.#tickets.slice(start, end), ...(more && { nextPageToken: String(end) }) };
+    const more = end < tickets.length || this.pageSize === 0;
+    return { issues: tickets.slice(start, end), ...(more && { nextPageToken: String(end) }) };
   }
 }

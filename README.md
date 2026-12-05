@@ -15,7 +15,7 @@ This repository implements the MVP path for one Jira ticket:
 
 1. A local service searches Jira with an overlapping JQL window through a source-specific read-only client.
 2. It fetches the issue, converts it to plain text, removes hidden content, applies the first matching rule, and searches the inbox for its source marker.
-3. It invokes the installed `pi` CLI with only sanitized text, validates its JSON result, and creates a draft inbox issue. If triage fails, it still creates an `untriaged` card; before releasing it, write its Goal and Acceptance and set `Project` in the header line to one Kraken labels.
+3. It invokes the installed `pi` CLI with only sanitized text, validates its JSON result, and creates a draft inbox issue whose `Project` is the one its source names. If triage fails, it still creates an `untriaged` card; before releasing it, write its Goal and Acceptance.
 4. An approver adds `release`; GitHub Actions validates the editable Goal and Acceptance, builds a clean task from those fields, and creates it in the coordination repository. The raw source is never copied to Kraken.
 
 Datadog, Slack, feedback, signatures, last-editor checking, health monitoring, setup automation, deployment units, retries, evals, and auto-release are deliberately deferred. Each phase adds its own modules; there are no stubs.
@@ -59,7 +59,7 @@ nvm use $(cat .nvmrc)
 npm install
 ```
 
-**2. Create your configuration**, then replace its placeholders. Each source's own query decides what is carded: every ticket the Jira JQL returns becomes a card, so keep it narrow, and add another source rather than a filter.
+**2. Create your configuration**, then replace its placeholders. Add one source per query, each with the Kraken `project` its cards go to: five Jira queries for five applications are five sources. Every ticket a source's JQL returns becomes a card, so keep each query narrow. A ticket two queries return is carded once, by the first source listed.
 
 ```sh
 cp mr-jones.example.yml mr-jones.yml
@@ -117,7 +117,7 @@ gh secret set MRJONES_COORDINATION_TOKEN
 
 To also require membership of a team, set the variable `MRJONES_APPROVER_TEAM` to `ORG/TEAM_SLUG` and the secret `MRJONES_APPROVER_TEAM_TOKEN` to a token with only Organization Members: read.
 
-**The inbox keeps no list of projects.** A card is released only if its `Project` is already a `project:<name>` label in the coordination repository — the very label that routes the task to a worker. Triage never picks one: every card starts as `Project: \`none\``, and you replace `none` with the project before adding `release`. Adding a project means creating that label in the coordination repository and nothing else. Nothing to restate in the inbox or in `mr-jones.yml`, and nothing the gate can invent.
+**The inbox keeps no list of projects.** Each source in `mr-jones.yml` names the project its cards go to, and a card is released only if its `Project` is already a `project:<name>` label in the coordination repository — the very label that routes the task to a worker. Triage never picks one. To send a card elsewhere, edit its `Project` before adding `release`; the gate checks that one the same way. Adding a project means creating that label in the coordination repository and pointing a source at it.
 
 ```sh
 gh -R OWNER/kraken-tasks label create "project:example-project" --color 5319E7 --description "Scopes a task to example-project"
@@ -174,7 +174,7 @@ npm run once
 npm start
 ```
 
-`npm run once` executes one enabled-source cycle. `npm start` schedules enabled sources at their configured intervals. With `MRJONES_DRY_RUN=true`, every write is recorded in structured logs rather than sent to GitHub.
+`npm run once` polls every source once. `npm start` repeats that at the shortest interval among the sources. With `MRJONES_DRY_RUN=true`, every write is recorded in structured logs rather than sent to GitHub.
 
 The tests are end to end: they run the real service and gate against a fake Jira, GitHub and triage CLI, so they keep passing when the code behind them is refactored. `npm test` fails below 100% line, branch or function coverage. No credentials, installed CLI, or internet access are required.
 

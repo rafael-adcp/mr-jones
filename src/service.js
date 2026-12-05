@@ -10,12 +10,11 @@ import { JiraSource } from "./sources/jira.js";
 import { TriageCli } from "./triage-cli.js";
 import { Triage } from "./triage.js";
 
-const SOURCES = { jira: JiraSource };
+// The schema admits only the types listed here.
+const SOURCE_TYPES = { jira: JiraSource };
 
-function enabledSources({ sources }) {
-  const enabled = Object.keys(SOURCES).filter((name) => sources[name]?.enabled);
-  if (enabled.length === 0) throw new Error("No source is enabled in mr-jones.yml");
-  return enabled.map((name) => new SOURCES[name](sources[name], process.env));
+function sourcesFor({ sources }) {
+  return sources.map((settings) => new SOURCE_TYPES[settings.type](settings, process.env));
 }
 
 function pipelineFor(config) {
@@ -27,7 +26,7 @@ function pipelineFor(config) {
 
 async function serve({ once }) {
   const config = await loadConfig(process.env.MRJONES_CONFIG ?? "mr-jones.yml");
-  const sources = enabledSources(config);
+  const sources = sourcesFor(config);
   const cycle = new Cycle(sources, pipelineFor(config));
   const interval = Math.min(...sources.map(({ intervalMinutes }) => intervalMinutes)) * 60_000;
 

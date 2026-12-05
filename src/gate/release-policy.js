@@ -27,11 +27,10 @@ function hazards(section, text) {
 
 /**
  * The project must already exist in Kraken, which owns that list: its labels are
- * what routes a task to a worker. Asking Kraken keeps the gate from inventing a
- * project no worker watches, with nothing to restate on either side.
+ * what routes a task to a worker. Asking Kraken keeps a source's setting, or an
+ * owner's edit, from naming a project no worker watches.
  */
 async function unknownProject({ project }, kraken) {
-  if (project === "none") return ["no project was chosen: replace `none` in the card's Project with one Kraken routes"];
   const label = `${PROJECT_LABEL}${project}`;
   return await kraken.definesLabel(label) ? [] : [`${label} is not a label in the coordination repository`];
 }

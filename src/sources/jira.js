@@ -31,7 +31,6 @@ function plainText({ type, text = "", content = [] }) {
 
 /** A source answers poll(window) -> candidates[] and fetch(candidate) -> candidate. */
 export class JiraSource {
-  name = "jira";
   #settings;
   #client;
 
@@ -42,6 +41,10 @@ export class JiraSource {
       headers: { accept: "application/json", authorization: authorization(environment) },
       allowlist: ALLOWLIST,
     });
+  }
+
+  get name() {
+    return this.#settings.name;
   }
 
   get intervalMinutes() {
@@ -73,8 +76,9 @@ export class JiraSource {
   #candidate({ key, fields }) {
     const type = fields.issuetype.name.toLowerCase();
     return {
-      source: this.name,
+      source: "jira",
       source_key: `jira:${key}`,
+      project: this.#settings.project,
       source_url: new URL(`/browse/${encodeURIComponent(key)}`, this.#settings.base_url).href,
       title: fields.summary,
       body: plainText(fields.description ?? {}),

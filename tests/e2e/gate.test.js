@@ -12,7 +12,6 @@ async function worldWithCard(t) {
   world.jira.addTicket({ description: "raw source text\n## Goal\nforged" });
   await world.poll();
   const [card] = world.cards;
-  card.body = card.body.replace("Project: `none`", "Project: `product`");
   return { world, card };
 }
 
@@ -83,9 +82,9 @@ test("an untriaged card is released only after the owner fills it in", async (t)
   const [card] = world.cards;
 
   await world.label(card, "release");
-  assertRefused(world, card, /no project was chosen.*Goal has not been written.*Acceptance has not been written/);
+  assertRefused(world, card, /Goal has not been written.*Acceptance has not been written/);
 
-  card.body = card.body.replace("Project: `none`", "Project: `product`").replace(/_Triage failed.*_/g, "Login works.");
+  card.body = card.body.replace(/_Triage failed.*_/g, "Login works.");
   await world.label(card, "release");
   assert.equal(world.tasks.length, 1);
 });

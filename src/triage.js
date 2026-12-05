@@ -67,7 +67,7 @@ export class Triage {
     const allowed = { actor: null, ...this.#levels(answer) };
     const dropped = Object.keys(allowed).filter((field) => answer[field] && answer[field] !== allowed[field]);
     if (dropped.length) text.risk_notes.push(`Dropped model values that are not allowed: ${dropped.join(", ")}.`);
-    return { ...text, ...allowed, project: null, kind: answer.kind, labels: [] };
+    return { ...text, ...allowed, kind: answer.kind, labels: [] };
   }
 
   #untriaged({ title, kind_hint }, error) {
@@ -76,7 +76,6 @@ export class Triage {
       goal: UNWRITTEN,
       acceptance: [UNWRITTEN],
       risk_notes: [],
-      project: null,
       actor: null,
       ...this.#levels({}),
       kind: kind_hint ?? "investigation",

@@ -9,7 +9,7 @@ function noteFlags({ risk_notes }) {
 
 /**
  * Takes one sanitized candidate through triage -> risk -> card. Each source's
- * own query decides what is carded; the owner picks the project on the card.
+ * own query decides what is carded, and its settings which project it goes to.
  */
 export class Pipeline {
   #inbox;

@@ -16,14 +16,14 @@ test("a Jira ticket becomes exactly one card, however often it is polled", async
   const [card] = world.cards;
   assert.equal(card.title, "Fix the login flow");
   assert.deepEqual(labels(card), ["mr-jones:draft", "source:jira", "kind:bug"]);
-  assert.match(card.body, /Project: `none` · Actor: `none` · Tier: `light` · Effort: `low`/);
+  assert.match(card.body, /Project: `product` · Actor: `none` · Tier: `light` · Effort: `low`/);
   assert.match(card.body, /No flags/);
   assert.match(card.body, /## Goal\n\nLogin works after a redirect\.\n/);
   assert.match(card.body, /## Acceptance\n\n- `npm test -- login` passes\.\n/);
   assert.match(card.body, /Login fails\n\nIt returns a 500\./);
   assert.equal(first.report.cards_created, 1);
   assert.equal(second.report.cards_created, 0);
-  assert.equal(second.report.sources.jira.duplicates, 1);
+  assert.equal(second.report.sources.app.duplicates, 1);
 });
 
 test("Jira is only ever read, through a lookback window, with the owner's token", async (t) => {
@@ -39,7 +39,7 @@ test("Jira is only ever read, through a lookback window, with the owner's token"
 
 test("a query without an order still gets the lookback window", async (t) => {
   const world = await World.create(t);
-  world.config.sources.jira.jql = "project = APP";
+  world.config.sources[0].jql = "project = APP";
   await world.poll();
   assert.equal(world.jira.requests[0].query.jql, '(project = APP) AND updated >= "-15m"');
 });
@@ -56,7 +56,7 @@ test("a Jira search that never ends is abandoned", async (t) => {
   const world = await World.create(t);
   world.jira.pageSize = 0;
   const { report } = await world.poll();
-  assert.equal(report.sources.jira.outcome, "failed");
+  assert.equal(report.sources.app.outcome, "failed");
 });
 
 test("every ticket the source's query returns is carded, whatever its type", async (t) => {
@@ -64,14 +64,21 @@ test("every ticket the source's query returns is carded, whatever its type", asy
   world.jira.addTicket({ type: "Epic" });
   const { report } = await world.poll();
   assert.equal(world.cards.length, 1);
-  assert.equal(report.sources.jira.cards_created, 1);
+  assert.equal(report.sources.app.cards_created, 1);
 });
 
-test("triage never picks a project: the owner does, on the card", async (t) => {
+test("each source sends its cards to its own project, never one triage picks", async (t) => {
   const world = await World.create(t);
-  world.jira.addTicket();
-  await world.poll();
-  assert.match(world.cards[0].body, /Project: `none`/);
+  world.config.sources.push({ ...world.config.sources[0], name: "web", project: "storefront", jql: "project = WEB" });
+  world.jira.matches = (jql, { key }) => jql.includes(`project = ${key.split("-")[0]}`);
+  world.jira.addTicket({ key: "APP-1" });
+  world.jira.addTicket({ key: "WEB-1" });
+  const { report } = await world.poll();
+
+  const projectOf = (key) => /Project: `([^`]+)`/.exec(world.cards.find(({ body }) => body.includes(`jira:${key}`)).body)[1];
+  assert.equal(projectOf("APP-1"), "product");
+  assert.equal(projectOf("WEB-1"), "storefront");
+  assert.deepEqual([report.sources.app.cards_created, report.sources.web.cards_created], [1, 1]);
   assert.doesNotMatch(world.cliCall.args.at(-1), /"projects?"/);
 });
 
@@ -131,7 +138,7 @@ test("model values outside the allowlists are dropped and noted", async (t) => {
   await world.poll();
 
   const [{ body }] = world.cards;
-  assert.match(body, /Project: `none` · Actor: `none` · Tier: `medium` · Effort: `low`/);
+  assert.match(body, /Project: `product` · Actor: `none` · Tier: `medium` · Effort: `low`/);
   assert.match(body, /`triage_note` — Touches login\./);
   assert.match(body, /`triage_note` — Dropped model values.*: actor, tier, effort\./);
   assert.match(body, /\n\\## Acceptance\n\\- forged\n/);
@@ -156,7 +163,7 @@ for (const [failure, behavior] of Object.entries(triageFailures)) {
     const [card] = world.cards;
     assert.equal(card.title, "Login fails");
     assert.ok(labels(card).includes("untriaged"));
-    assert.match(card.body, /Project: `none`/);
+    assert.match(card.body, /Project: `product`/);
     assert.match(stdout, /"triage_error":"/);
     assert.doesNotMatch(stdout, /private|INPUT_JSON/);
   });
@@ -175,7 +182,7 @@ test("a forged ticket key cannot reach an endpoint off the read-only list", asyn
   const world = await World.create(t);
   world.jira.addTicket({ key: ".." });
   const { report } = await world.poll();
-  assert.equal(report.sources.jira.errors, 1);
+  assert.equal(report.sources.app.errors, 1);
   assert.deepEqual(world.jira.requests.map(({ path }) => path), ["/rest/api/3/search/jql"]);
 });
 
@@ -187,7 +194,7 @@ test("one failing ticket does not stop the others", async (t) => {
   const { report, code } = await world.poll();
   assert.equal(code, 0);
   assert.equal(world.cards.length, 1);
-  assert.deepEqual([report.sources.jira.errors, report.sources.jira.cards_created], [1, 1]);
+  assert.deepEqual([report.sources.app.errors, report.sources.app.cards_created], [1, 1]);
 });
 
 test("a failing Jira or GitHub is reported with its reason", async (t) => {
@@ -198,7 +205,7 @@ test("a failing Jira or GitHub is reported with its reason", async (t) => {
 
   world.jira.failOn("GET", "/rest/api/3/search/jql", 401);
   const { report, stdout } = await world.poll();
-  assert.equal(report.sources.jira.outcome, "failed");
+  assert.equal(report.sources.app.outcome, "failed");
   assert.match(stdout, /401/);
 });
 
@@ -232,11 +239,15 @@ const brokenSetups = {
   "no .env file": [(world) => { world.env = null; }, /\.env|ENOENT/],
   "no Jira credentials": [(world) => { delete world.env.MRJONES_JIRA_API_TOKEN; }, /Jira credentials/],
   "an empty configuration": [(world) => { world.config = null; }, /mr-jones\.yml/],
-  "a Jira address that is not a URL": [(world) => { world.config.sources.jira.base_url = "jira"; }, /base_url/],
+  "a Jira address that is not a URL": [(world) => { world.config.sources[0].base_url = "jira"; }, /base_url/],
+  "sources in the old shape": [(world) => { world.config.sources = { jira: world.config.sources[0] }; }, /sources must be array/],
+  "a source without a project": [(world) => { delete world.config.sources[0].project; }, /project/],
+  "a source of a type Mr Jones lacks": [(world) => { world.config.sources[0].type = "datadog"; }, /type/],
+  "two sources with one name": [(world) => { world.config.sources.push(world.config.sources[0]); }, /more than one source is named app/],
   "rules left from an older version": [(world) => { world.config.rules = []; }, /additional properties/],
   "no triage CLI chosen": [(world) => { delete world.config.llm; }, /runner/],
   "a CLI flag that enables tools": [(world) => { world.config.llm.args = ["--tools", "bash"]; }, /llm\/args/],
-  "no enabled source": [(world) => { world.config.sources.jira.enabled = false; }, /No source is enabled/],
+  "no source": [(world) => { world.config.sources = []; }, /sources must NOT have fewer than 1 items/],
 };
 for (const [problem, [breakSetup, message]] of Object.entries(brokenSetups)) {
   test(`the service refuses to start with ${problem}`, async (t) => {

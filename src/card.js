@@ -36,8 +36,8 @@ function fenced(text) {
   return `${fence}text\n${text}\n${fence}`;
 }
 
-function header({ source, source_url }, { kind, project, actor, tier, effort }) {
-  return `> Source: \`${source}\` · Original: <${source_url}> · Kind: \`${kind}\` · Project: \`${project ?? "none"}\``
+function header({ source, source_url, project }, { kind, actor, tier, effort }) {
+  return `> Source: \`${source}\` · Original: <${source_url}> · Kind: \`${kind}\` · Project: \`${project}\``
     + ` · Actor: \`${actor ?? "none"}\` · Tier: \`${tier}\` · Effort: \`${effort}\``;
 }
 
