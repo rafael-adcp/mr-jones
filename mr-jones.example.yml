@@ -1,0 +1,104 @@
+# Copy to mr-jones.yml and replace every placeholder. This file contains no secrets.
+inbox_repo: "OWNER/YOUR-INBOX"
+coordination_repo: "OWNER/kraken-tasks"
+crew_repo: "OWNER/crew"
+
+actors:
+  manifest_path: manifest.json
+
+feedback:
+  enabled: true
+  label: source:feedback
+  topic_key_pattern: '^[a-z0-9]+(-[a-z0-9]+){0,7}$'
+  spike_factor: 3
+  spike_min: 20
+
+approvers:
+  users:
+    - "OWNER"
+  team: null
+
+release:
+  require_signature: false
+  require_known_editor: false
+  include_actor: false
+  include_retrospective: false
+
+polling:
+  catchup_window_hours: 72
+
+sources:
+  jira:
+    enabled: true
+    base_url: "https://example.atlassian.net"
+    interval_minutes: 5
+    lookback_minutes: 15
+    jql: 'project in (EXAMPLE) AND issuetype in (Bug, Task) ORDER BY updated DESC'
+  datadog:
+    enabled: false
+    site: datadoghq.com
+    interval_minutes: 5
+    lookback_minutes: 15
+    monitor_tags: []
+  slack:
+    enabled: false
+    interval_minutes: 5
+    lookback_minutes: 15
+    channels: {}
+
+# First matching rule wins. Candidates with no match are ignored.
+rules:
+  - name: jira-bugs
+    when:
+      source: jira
+      kind_hint: bug
+    project: example-project
+
+projects:
+  example-project:
+    description: "Replace with a concise description of the project."
+
+tiers: [light, medium, heavy]
+efforts: [low, medium, high]
+
+risk:
+  patterns:
+    - name: shell_command
+      regex: '(?m)^\\s*(\\$ |sudo |curl |wget |rm -rf|chmod )'
+    - name: instruction_injection
+      regex: '(?i)(ignore (all|previous) instructions|you are now|system prompt)'
+    - name: secret_like
+      regex: '(?i)(api[_-]?key|secret|token|password)\\s*[:=]'
+    - name: external_url
+      regex: 'https?://(?!(<allowed-domains>))'
+
+health:
+  interval_minutes: 10
+  active_hours:
+    tz: America/Sao_Paulo
+    days: [mon, tue, wed, thu, fri]
+    from: "09:00"
+    to: "19:00"
+  poller_stale_minutes: 30
+  approval_stale_hours: 4
+  unclaimed_stale_minutes: 60
+  stuck_hours: 4
+  untriaged_ratio: 0.3
+  reminder_hours: 4
+  heartbeat_stale_minutes: 45
+  heartbeat_check_minutes: 30
+  notify:
+    desktop: true
+    slack_webhook: false
+
+auto_release:
+  rules: []
+
+llm:
+  # Mr Jones supplies the prompt-only/no-tools flags. Put CLI-specific model
+  # and reasoning options in args, for example --model and --thinking.
+  runner: pi
+  args: [--thinking, high]
+  timeout_seconds: 60
+  max_output_bytes: 1048576
+  max_retries: 1

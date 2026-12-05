@@ -1,0 +1,7 @@
+# Opens a pull request here when Mr Jones publishes a new version.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily

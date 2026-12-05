@@ -1,0 +1,40 @@
+# One-click release, step 1 of 2, as in Kraken: opens a pull request with the
+# version bump. Merging it is the approval, and tag-release.yml does the rest.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump type
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # CI doesn't run on pull requests opened by a workflow, so test here.
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Open the release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          version=$(npm version "$BUMP" --no-git-tag-version)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "release/$version"
+          git commit -am "chore(release): $version"
+          git push origin "release/$version"
+          gh pr create --title "chore(release): $version" --body "Merging this pull request publishes $version."

@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mr-jones.local/schema/config.schema.json",
+  "title": "Mr Jones configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "inbox_repo",
+    "coordination_repo",
+    "approvers",
+    "sources",
+    "rules",
+    "projects",
+    "tiers",
+    "efforts",
+    "llm"
+  ],
+  "properties": {
+    "inbox_repo": { "$ref": "#/$defs/repository" },
+    "coordination_repo": { "$ref": "#/$defs/repository" },
+    "crew_repo": { "$ref": "#/$defs/repository" },
+    "actors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "manifest_path": { "type": "string", "minLength": 1 } },
+      "default": { "manifest_path": "manifest.json" }
+    },
+    "feedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "label": { "type": "string", "default": "source:feedback" },
+        "topic_key_pattern": { "type": "string" },
+        "spike_factor": { "type": "number", "minimum": 1, "default": 3 },
+        "spike_min": { "type": "integer", "minimum": 1, "default": 20 }
+      },
+      "default": {}
+    },
+    "approvers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["users"],
+      "properties": {
+        "users": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "team": { "type": ["string", "null"] }
+      }
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "require_signature": { "type": "boolean", "default": false },
+        "require_known_editor": { "type": "boolean", "default": false },
+        "include_actor": { "type": "boolean", "default": false },
+        "include_retrospective": { "type": "boolean", "default": false }
+      },
+      "default": {}
+    },
+    "polling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "catchup_window_hours": { "type": "number", "exclusiveMinimum": 0, "default": 72 }
+      },
+      "default": {}
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jira": { "$ref": "#/$defs/jira" },
+        "datadog": { "$ref": "#/$defs/datadog" },
+        "slack": { "$ref": "#/$defs/slack" }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "when", "project"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "when": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": { "type": "string" },
+              "kind_hint": { "type": ["string", "null"] }
+            }
+          },
+          "project": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "projects": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["description"],
+        "properties": { "description": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "tiers": { "$ref": "#/$defs/nonEmptyStrings" },
+    "efforts": { "$ref": "#/$defs/nonEmptyStrings" },
+    "risk": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "regex"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "regex": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      },
+      "default": { "patterns": [] }
+    },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "interval_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "active_hours": { "$ref": "#/$defs/activeHours" },
+        "poller_stale_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "approval_stale_hours": { "type": "number", "exclusiveMinimum": 0 },
+        "unclaimed_stale_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "stuck_hours": { "type": "number", "exclusiveMinimum": 0 },
+        "untriaged_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "reminder_hours": { "type": "number", "exclusiveMinimum": 0 },
+        "heartbeat_stale_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "heartbeat_check_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "notify": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "desktop": { "type": "boolean" },
+            "slack_webhook": { "type": "boolean" }
+          }
+        }
+      },
+      "default": {}
+    },
+    "auto_release": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "rules": { "type": "array", "default": [] } },
+      "default": { "rules": [] }
+    },
+    "llm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runner"],
+      "properties": {
+        "runner": {
+          "type": "string",
+          "enum": ["pi"]
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "description": "Model and reasoning flags only, and their values.",
+            "type": "string",
+            "pattern": "^(--(provider|model|thinking)(=.+)?|[^-@].*)$",
+            "maxLength": 1000
+          },
+          "default": []
+        },
+        "timeout_seconds": { "type": "number", "exclusiveMinimum": 0, "default": 60 },
+        "max_output_bytes": { "type": "integer", "minimum": 1024, "maximum": 10485760, "default": 1048576 },
+        "max_retries": { "type": "integer", "minimum": 0, "default": 1 }
+      },
+      "default": {}
+    }
+  },
+  "$defs": {
+    "repository": {
+      "type": "string",
+      "pattern": "^[^/\\s]+/[^/\\s]+$"
+    },
+    "nonEmptyStrings": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "jira": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "base_url", "interval_minutes", "lookback_minutes", "jql"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "base_url": { "type": "string", "format": "uri" },
+        "interval_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "lookback_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "jql": { "type": "string", "minLength": 1 }
+      }
+    },
+    "datadog": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "site": { "type": "string", "minLength": 1 },
+        "interval_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "lookback_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "monitor_tags": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "slack": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "interval_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "lookback_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "channels": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "activeHours": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tz": { "type": "string", "minLength": 1 },
+        "days": { "type": "array", "items": { "type": "string" } },
+        "from": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+        "to": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" }
+      }
+    }
+  }
+}

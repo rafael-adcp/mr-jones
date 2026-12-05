@@ -1,0 +1,6 @@
+name: Mr Jones gate
+description: Releases an approved card to Kraken, or sends a rejected one to the locker.
+# No install step: the gate uses only Node.js, so no package runs near its tokens.
+runs:
+  using: node24
+  main: src/gate/main.js

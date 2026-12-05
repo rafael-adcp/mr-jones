@@ -1,0 +1,12 @@
+node_modules/
+coverage/
+*.log
+
+# Local configuration and credentials. Keep the examples tracked.
+.env
+.env.*
+!.env.example
+mr-jones.yml
+
+# Runtime-only state (introduced in Phase 2).
+.mr-jones.lock
