@@ -167,7 +167,7 @@
       "properties": {
         "runner": {
           "type": "string",
-          "enum": ["pi"]
+          "enum": ["pi", "claude"]
         },
         "args": {
           "type": "array",

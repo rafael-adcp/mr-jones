@@ -11,6 +11,7 @@ const execute = promisify(execFile);
 // only if its tools can be disabled, not just left unapproved.
 const FLAGS = {
   pi: ["--print", "--no-session", "--no-prompt-templates", "--no-tools"],
+  claude: ["--print", "--tools", "", "--no-session-persistence"],
 };
 
 // Windows installs pi as a .cmd file, which only a shell can start. Its Node
