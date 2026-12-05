@@ -4,9 +4,15 @@ import { FakeServer } from "./fake-server.js";
 export class FakeGitHub extends FakeServer {
   #issues = [];
   #members = new Map();
+  #labels = new Set();
 
   issuesIn(repo) {
     return this.#issues.filter((issue) => issue.repo === repo);
+  }
+
+  /** A label the repository itself defines, as Kraken's projects are. */
+  defineLabel(repo, name) {
+    this.#labels.add(`${repo}/${name}`);
   }
 
   addIssue(repo, { title = "", body = "", labels = [] }) {
@@ -28,6 +34,8 @@ export class FakeGitHub extends FakeServer {
     if (path === "/search/issues") return [200, this.#search(query.q)];
     const member = /^\/orgs\/(.+)\/teams\/(.+)\/memberships\/(.+)$/.exec(path);
     if (member) return this.#membership(member.slice(1).join("/"));
+    const label = /^\/repos\/([^/]+\/[^/]+)\/labels\/(.+)$/.exec(path);
+    if (label) return this.#label(label[1], label[2]);
     const [, repo, number, rest] = /^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+))?(?:\/(.+))?$/.exec(path);
     if (!number) return [201, this.addIssue(repo, body)];
     return this.#change(this.issuesIn(repo)[number - 1], `${method} ${rest ?? ""}`.trim(), body);
@@ -41,6 +49,10 @@ export class FakeGitHub extends FakeServer {
 
   #membership(key) {
     return this.#members.has(key) ? [200, { state: this.#members.get(key) }] : [404, {}];
+  }
+
+  #label(repo, name) {
+    return this.#labels.has(`${repo}/${name}`) ? [200, { name }] : [404, { message: "Not Found" }];
   }
 
   #change(issue, action, body) {

@@ -15,7 +15,7 @@ This repository implements the MVP path for one Jira ticket:
 
 1. A local service searches Jira with an overlapping JQL window through a source-specific read-only client.
 2. It fetches the issue, converts it to plain text, removes hidden content, applies the first matching rule, and searches the inbox for its source marker.
-3. It invokes the installed `pi` CLI with only sanitized text, validates its JSON result, and creates a draft inbox issue. If triage fails, it still creates an `untriaged` card; before releasing it, write its Goal and Acceptance and set `Project` in the header line.
+3. It invokes the installed `pi` CLI with only sanitized text, validates its JSON result, and creates a draft inbox issue. If triage fails, it still creates an `untriaged` card; before releasing it, write its Goal and Acceptance and set `Project` in the header line to one Kraken labels.
 4. An approver adds `release`; GitHub Actions validates the editable Goal and Acceptance, builds a clean task from those fields, and creates it in the coordination repository. The raw source is never copied to Kraken.
 
 Datadog, Slack, feedback, signatures, last-editor checking, health monitoring, setup automation, deployment units, retries, evals, and auto-release are deliberately deferred. Each phase adds its own modules; there are no stubs.
@@ -30,6 +30,7 @@ Datadog, Slack, feedback, signatures, last-editor checking, health monitoring, s
 - Every Jira request goes through an allowlisted client. Requests outside the listed method/path pairs fail before `fetch` performs network I/O.
 - The model runs through a fixed prompt-only CLI adapter, never a shell string. It receives `--no-tools`. The child process has a temporary working directory, strips every `MRJONES_*` variable, and produces schema-validated, allowlist-filtered data.
 - Both intake and release remove or reject hidden HTML, tags, invisible characters, bidi controls, Unicode tags, images, and link reference definitions. Release rebuilds the task from safe fields rather than copying card or source markdown.
+- A released card cannot invent routing: the gate asks the coordination repository whether it defines the card's `project:<name>` label, and refuses otherwise. A project Kraken cannot answer for stops the release loudly instead of looking like a rejected card.
 - `MRJONES_ENABLED` must be exactly `true` locally. The gate independently requires the inbox variable `MRJONES_ENABLED` to be `true`.
 
 The `.env` file is intentionally ignored. On POSIX systems, set its mode to `600` and keep it owned by the account that runs the service; run workers under an account that cannot read it where practical.
@@ -110,14 +111,19 @@ gh label create "kind:improvement" --force --color D4C5F9
 ```sh
 gh variable set MRJONES_COORDINATION_REPO --body "OWNER/kraken-tasks"
 gh variable set MRJONES_APPROVERS --body "OWNER"
-gh variable set MRJONES_PROJECTS --body "example-project"
-gh variable set MRJONES_TIERS --body "light,medium,heavy"
-gh variable set MRJONES_EFFORTS --body "low,medium,high"
 gh variable set MRJONES_ENABLED --body "true"
 gh secret set MRJONES_COORDINATION_TOKEN
 ```
 
 To also require membership of a team, set the variable `MRJONES_APPROVER_TEAM` to `ORG/TEAM_SLUG` and the secret `MRJONES_APPROVER_TEAM_TOKEN` to a token with only Organization Members: read.
+
+**The inbox keeps no list of projects.** A card is released only if its `Project` is already a `project:<name>` label in the coordination repository — the very label that routes the task to a worker. Adding a project means creating that label where it is used, plus a description in `mr-jones.yml` for triage. Nothing to restate in the inbox, and nothing the gate can invent.
+
+```sh
+gh -R OWNER/kraken-tasks label create "project:example-project" --color 5319E7 --description "Scopes a task to example-project"
+```
+
+Tier and effort label a task without routing it, and no Kraken worker reads them, so the gate only checks that each is one lowercase word. Choose the levels themselves in `mr-jones.yml`, where triage reads them.
 
 **9. Push the inbox.** Add `release` to a draft only after reviewing its Goal and Acceptance in GitHub.
 
