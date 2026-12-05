@@ -53,6 +53,9 @@ export class World {
     const world = new World();
     world.jira = await new FakeJira().start();
     world.github = await new FakeGitHub().start();
+    // Kraken's own labels: `other` is a project of the config, never of Kraken.
+    world.github.defineLabel(KRAKEN, "kraken-task");
+    world.github.defineLabel(KRAKEN, "project:product");
     t.after(() => world.#destroy());
     world.env = {
       MRJONES_ENABLED: "true",
@@ -125,9 +128,6 @@ export class World {
       MRJONES_COORDINATION_REPO: KRAKEN,
       MRJONES_COORDINATION_TOKEN: "kraken-secret",
       MRJONES_APPROVERS: "owner, partner",
-      MRJONES_PROJECTS: "product",
-      MRJONES_TIERS: "light,medium,heavy",
-      MRJONES_EFFORTS: "low,medium,high",
     };
   }
 

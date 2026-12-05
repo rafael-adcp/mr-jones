@@ -18,11 +18,26 @@ class GitHubApi {
     return this.#request(method, path, body);
   }
 
+  /** An absent resource is an answer; anything else that fails stays loud. */
+  async exists(path) {
+    const response = await this.#send("GET", path);
+    if (response.status !== 404) this.#assertOk(response, "GET", path);
+    return response.ok;
+  }
+
   async #request(method, path, body) {
-    const response = await fetch(this.#root + path, { method, headers: this.#headers(), body: JSON.stringify(body) });
+    const response = await this.#send(method, path, body);
+    this.#assertOk(response, method, path);
+    return response.json();
+  }
+
+  #send(method, path, body) {
+    return fetch(this.#root + path, { method, headers: this.#headers(), body: JSON.stringify(body) });
+  }
+
+  #assertOk(response, method, path) {
     // The response body may hold issue text, which must not reach the logs.
     if (!response.ok) throw new Error(`GitHub answered ${response.status} to ${method} ${path}`);
-    return response.json();
   }
 
   #headers() {
@@ -103,6 +118,11 @@ export class Repository {
   async issue(number) {
     const path = `/repos/${this.#name}/issues/${number}`;
     return new Issue(this.#api, path, await this.#api.get(path));
+  }
+
+  /** Whether the repository itself defines this label, not any one issue. */
+  definesLabel(name) {
+    return this.#api.exists(`/repos/${this.#name}/labels/${encodeURIComponent(name)}`);
   }
 
   /** Returns the URL of the new issue. */

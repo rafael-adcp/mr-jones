@@ -51,10 +51,10 @@ test("an approved card becomes a Kraken task built only from what the owner saw"
   assert.equal(world.cards.length, 1, "a released ticket is not carded again");
 });
 
-test("only the release workflow's own token can write to Kraken", async (t) => {
+test("only the release workflow's own token ever touches Kraken", async (t) => {
   const { world, card } = await worldWithCard(t);
   await world.label(card, "release");
-  const tokens = (repo) => new Set(world.github.writes
+  const tokens = (repo) => new Set(world.github.requests
     .filter(({ path }) => path.startsWith(`/repos/${repo}/`))
     .map(({ headers }) => headers.authorization));
   assert.deepEqual(tokens("owner/kraken-tasks"), new Set(["Bearer kraken-secret"]));
@@ -81,7 +81,7 @@ test("an untriaged card is released only after the owner fills it in", async (t)
   const [card] = world.cards;
 
   await world.label(card, "release");
-  assertRefused(world, card, /project is not allowed.*Goal has not been written.*Acceptance has not been written/);
+  assertRefused(world, card, /project:none is not a label.*Goal has not been written.*Acceptance has not been written/);
 
   card.body = card.body.replace("Project: `none`", "Project: `product`").replace(/_Triage failed.*_/g, "Login works.");
   await world.label(card, "release");
@@ -129,9 +129,13 @@ const tamperedCards = {
   "a broken header": ["> Source:", "> From:", /header/],
   "a broken marker": ["source_key=", "key=", /marker/],
   "a foreign comment as marker": ["mr-jones:v1", "other", /marker/],
-  "an unknown project": ["Project: `product`", "Project: `other`", /project is not allowed/],
-  "an unknown tier": ["Tier: `light`", "Tier: `huge`", /tier is not allowed/],
-  "an unknown effort": ["Effort: `low`", "Effort: `huge`", /effort is not allowed/],
+  "a project Kraken does not label": [
+    "Project: `product`",
+    "Project: `other`",
+    /project:other is not a label in the coordination repository/,
+  ],
+  "a tier that cannot be a label": ["Tier: `light`", "Tier: `<b>huge</b>`", /tier is not one lowercase word/],
+  "an effort that cannot be a label": ["Effort: `low`", "Effort: `Very High`", /effort is not one lowercase word/],
   "an unknown actor": ["Actor: `none`", "Actor: `root`", /actor is not allowed/],
 };
 for (const [problem, [original, replacement, reason]] of Object.entries(tamperedCards)) {
@@ -142,6 +146,36 @@ for (const [problem, [original, replacement, reason]] of Object.entries(tampered
     assertRefused(world, card, reason);
   });
 }
+
+test("a project is whatever Kraken already routes, not a list the gate keeps", async (t) => {
+  const { world, card } = await worldWithCard(t);
+  card.body = card.body.replace("Project: `product`", "Project: `black-pearl`");
+  await world.label(card, "release");
+  assertRefused(world, card, /project:black-pearl is not a label/);
+
+  world.github.defineLabel("owner/kraken-tasks", "project:black-pearl");
+  await world.label(card, "release");
+  assert.ok(labels(world.tasks[0]).includes("project:black-pearl"), "the new project needed no gate change");
+});
+
+test("the gate does not police which tier or effort a card carries", async (t) => {
+  const { world, card } = await worldWithCard(t);
+  card.body = card.body.replace("Tier: `light`", "Tier: `huge`").replace("Effort: `low`", "Effort: `epic`");
+  await world.label(card, "release");
+  assert.ok(labels(world.tasks[0]).includes("tier:huge"));
+  assert.ok(labels(world.tasks[0]).includes("effort:epic"));
+});
+
+test("a project Kraken cannot answer for stops the release loudly, not with a refusal", async (t) => {
+  const { world, card } = await worldWithCard(t);
+  world.github.failOn("GET", "/repos/owner/kraken-tasks/labels/project:product", 500);
+  const { code, stderr } = await world.label(card, "release");
+  assert.equal(code, 1);
+  assert.match(stderr, /500/);
+  assert.equal(world.tasks.length, 0);
+  assert.equal(card.state, "open");
+  assert.deepEqual(card.comments, []);
+});
 
 test("someone who is not an approver cannot release", async (t) => {
   const { world, card } = await worldWithCard(t);

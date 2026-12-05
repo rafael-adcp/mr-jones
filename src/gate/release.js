@@ -5,18 +5,19 @@ import { assertApprover } from "./approvers.js";
 import { krakenTask } from "./kraken-task.js";
 import { assertReleasable, assertSafe } from "./release-policy.js";
 
-async function approvedCard(issue, approver) {
+async function approvedCard(issue, approver, kraken) {
   await assertApprover(approver);
   assertReleasable(issue);
   const card = parseCard(issue.body);
-  assertSafe(card);
+  await assertSafe(card, kraken);
   return card;
 }
 
 async function sendToKraken(issue, approver) {
-  const card = await approvedCard(issue, approver);
   const { MRJONES_COORDINATION_REPO: name, MRJONES_COORDINATION_TOKEN: token } = process.env;
-  const taskUrl = await new Repository(name, gitHubApi(token)).createIssue(krakenTask(card, approver, issue.url));
+  const kraken = new Repository(name, gitHubApi(token));
+  const card = await approvedCard(issue, approver, kraken);
+  const taskUrl = await kraken.createIssue(krakenTask(card, approver, issue.url));
   await issue.addLabel("mr-jones:released");
   await issue.comment(`Released to Kraken: ${taskUrl}`);
   await issue.close();

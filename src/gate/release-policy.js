@@ -3,6 +3,12 @@ import { isOn, listFrom } from "../environment.js";
 import { isSigned } from "../provenance.js";
 import { Refusal } from "../refusal.js";
 import { HIDDEN_CHARACTERS } from "../sanitize.js";
+import { PROJECT_LABEL } from "./kraken-task.js";
+
+// Tier and effort label a task without routing it: no worker reads them, and a
+// bad one costs nothing. Keeping them label-shaped is all the gate owes Kraken,
+// so the levels themselves stay where they are chosen, in the local config.
+const LEVEL = /^[a-z0-9]([a-z0-9-]{0,18}[a-z0-9])?$/;
 
 // What a worker would read differently from what the approver saw.
 const HAZARDS = [
@@ -19,16 +25,24 @@ function hazards(section, text) {
   return HAZARDS.filter(([pattern]) => text.search(pattern) >= 0).map(([, problem]) => `${section} ${problem}`);
 }
 
-function disallowed(card) {
-  const allowlists = {
-    project: listFrom("MRJONES_PROJECTS"),
-    tier: listFrom("MRJONES_TIERS"),
-    effort: listFrom("MRJONES_EFFORTS"),
-    actor: ["none", ...listFrom("MRJONES_ACTORS")],
-  };
-  return Object.keys(allowlists)
-    .filter((field) => !allowlists[field].includes(card[field]))
-    .map((field) => `${field} is not allowed`);
+/**
+ * The project must already exist in Kraken, which owns that list: its labels are
+ * what routes a task to a worker. Asking Kraken keeps the gate from inventing a
+ * project no worker watches, with nothing to restate on either side.
+ */
+async function unknownProject({ project }, kraken) {
+  const label = `${PROJECT_LABEL}${project}`;
+  return await kraken.definesLabel(label) ? [] : [`${label} is not a label in the coordination repository`];
+}
+
+function misshapen({ tier, effort }) {
+  return Object.entries({ tier, effort })
+    .filter(([, level]) => !LEVEL.test(level))
+    .map(([field]) => `${field} is not one lowercase word`);
+}
+
+function unknownActor({ actor }) {
+  return ["none", ...listFrom("MRJONES_ACTORS")].includes(actor) ? [] : ["actor is not allowed"];
 }
 
 function unsigned({ marker }) {
@@ -43,9 +57,11 @@ export function assertReleasable(issue) {
   if (isOn("MRJONES_REQUIRE_KNOWN_EDITOR")) throw new Refusal("the last-editor check is not available yet");
 }
 
-export function assertSafe(card) {
+export async function assertSafe(card, kraken) {
   const problems = [
-    ...disallowed(card),
+    ...await unknownProject(card, kraken),
+    ...misshapen(card),
+    ...unknownActor(card),
     ...hazards("Goal", card.goal),
     ...hazards("Acceptance", card.acceptance.join("\n")),
     ...unsigned(card),
