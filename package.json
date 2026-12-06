@@ -1,6 +1,6 @@
 {
   "name": "mr-jones",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Security-first intake and approval gate for Kraken",
   "type": "module",
