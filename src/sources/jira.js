@@ -47,14 +47,6 @@ export class JiraSource {
     return this.#settings.name;
   }
 
-  get intervalMinutes() {
-    return this.#settings.interval_minutes;
-  }
-
-  get lookbackMinutes() {
-    return this.#settings.lookback_minutes;
-  }
-
   async poll(window) {
     const query = { jql: withinWindow(this.#settings.jql, window), fields: "summary,issuetype,updated" };
     const candidates = [];

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { World, triageAnswer } from "../support/world.js";
+import { INBOX, World, triageAnswer } from "../support/world.js";
 
 const labels = (card) => card.labels.map(({ name }) => name);
 
@@ -26,22 +26,70 @@ test("a Jira ticket becomes exactly one card, however often it is polled", async
   assert.equal(second.report.sources.app.duplicates, 1);
 });
 
-test("Jira is only ever read, through a lookback window, with the owner's token", async (t) => {
+test("a ticket carded long ago is a duplicate, and is not fetched again", async (t) => {
+  const world = await World.create(t);
+  world.github.addIssue(INBOX, { body: "Goal\n\n<!-- mr-jones:v1 source_key=jira:APP-1 created=2025-01-01T00:00:00Z -->" });
+  world.cards[0].state = "closed";
+  world.jira.addTicket();
+  const { report } = await world.poll();
+
+  assert.equal(world.cards.length, 1);
+  assert.equal(report.sources.app.duplicates, 1);
+  assert.deepEqual(world.jira.requests.map(({ path }) => path), ["/rest/api/3/search/jql"]);
+});
+
+test("cards past the inbox's first page still count", async (t) => {
+  const world = await World.create(t);
+  world.github.addIssue(INBOX, { body: "<!-- mr-jones:v1 source_key=jira:APP-1 created=2025-01-01T00:00:00Z -->" });
+  for (let n = 0; n < 150; n += 1) world.github.addIssue(INBOX, { body: n % 2 ? null : "Not a card" });
+  world.jira.addTicket();
+  const { report } = await world.poll();
+
+  assert.equal(report.sources.app.duplicates, 1);
+  const pages = world.github.requests.filter(({ method, path }) => method === "GET" && path === `/repos/${INBOX}/issues`);
+  assert.deepEqual(pages.map(({ query }) => [query.state, query.page]), [["all", "1"], ["all", "2"]]);
+});
+
+test("a ticket two sources return is carded once, by the first", async (t) => {
+  const world = await World.create(t);
+  world.config.sources.push({ ...world.config.sources[0], name: "web", project: "storefront" });
+  world.jira.addTicket();
+  const { report } = await world.poll();
+
+  assert.equal(world.cards.length, 1);
+  assert.match(world.cards[0].body, /Project: `product`/);
+  assert.deepEqual([report.sources.app.cards_created, report.sources.web.duplicates], [1, 1]);
+});
+
+test("without the inbox's cards, no source is polled", async (t) => {
+  const world = await World.create(t);
+  world.github.failOn("GET", `/repos/${INBOX}/issues`, 502);
+  world.jira.addTicket();
+  const { report, stdout, code } = await world.poll();
+
+  assert.equal(code, 0);
+  assert.equal(report.outcome, "failed");
+  assert.match(stdout, /"step":"inbox".*502/);
+  assert.deepEqual([world.jira.requests, world.github.writes], [[], []]);
+});
+
+test("Jira is only ever read, through a wide window, with the owner's token", async (t) => {
   const world = await World.create(t);
   world.jira.addTicket();
   await world.poll();
 
   assert.deepEqual(world.jira.writes, []);
   const [search] = world.jira.requests;
-  assert.equal(search.query.jql, '(project = APP) AND updated >= "-15m" ORDER BY updated DESC');
+  assert.equal(search.query.jql, '(project = APP) AND updated >= "-4320m" ORDER BY updated DESC');
   assert.equal(search.headers.authorization, `Basic ${btoa("owner@example.test:jira-secret")}`);
 });
 
-test("a query without an order still gets the lookback window", async (t) => {
+test("a query without an order still gets the configured window", async (t) => {
   const world = await World.create(t);
   world.config.sources[0].jql = "project = APP";
+  world.config.polling.window_hours = 1;
   await world.poll();
-  assert.equal(world.jira.requests[0].query.jql, '(project = APP) AND updated >= "-15m"');
+  assert.equal(world.jira.requests[0].query.jql, '(project = APP) AND updated >= "-60m"');
 });
 
 test("every page of Jira results is read", async (t) => {
@@ -245,6 +293,10 @@ const brokenSetups = {
   "a source of a type Mr Jones lacks": [(world) => { world.config.sources[0].type = "datadog"; }, /type/],
   "two sources with one name": [(world) => { world.config.sources.push(world.config.sources[0]); }, /more than one source is named app/],
   "rules left from an older version": [(world) => { world.config.rules = []; }, /additional properties/],
+  "settings for a feature that does not exist yet": [(world) => { world.config.health = {}; }, /additional properties/],
+  "settings the gate reads from the inbox": [(world) => { world.config.approvers = { users: ["owner"] }; }, /additional properties/],
+  "a source with its own interval": [(world) => { world.config.sources[0].interval_minutes = 5; }, /additional properties/],
+  "a polling interval of zero": [(world) => { world.config.polling.interval_minutes = 0; }, /polling\/interval_minutes/],
   "no triage CLI chosen": [(world) => { delete world.config.llm; }, /runner/],
   "a CLI flag that enables tools": [(world) => { world.config.llm.args = ["--tools", "bash"]; }, /llm\/args/],
   "no source": [(world) => { world.config.sources = []; }, /sources must NOT have fewer than 1 items/],

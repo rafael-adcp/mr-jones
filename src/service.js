@@ -17,18 +17,20 @@ function sourcesFor({ sources }) {
   return sources.map((settings) => new SOURCE_TYPES[settings.type](settings, process.env));
 }
 
-function pipelineFor(config) {
-  return new Pipeline({
-    inbox: new Repository(config.inbox_repo, gitHubApi(process.env.MRJONES_GITHUB_TOKEN)),
-    triage: new Triage(new TriageCli(config.llm), config),
+function cycleFor(config) {
+  const inbox = new Repository(config.inbox_repo, gitHubApi(process.env.MRJONES_GITHUB_TOKEN));
+  return new Cycle({
+    sources: sourcesFor(config),
+    inbox,
+    pipeline: new Pipeline({ inbox, triage: new Triage(new TriageCli(config.llm), config) }),
+    polling: config.polling,
   });
 }
 
 async function serve({ once }) {
   const config = await loadConfig(process.env.MRJONES_CONFIG ?? "mr-jones.yml");
-  const sources = sourcesFor(config);
-  const cycle = new Cycle(sources, pipelineFor(config));
-  const interval = Math.min(...sources.map(({ intervalMinutes }) => intervalMinutes)) * 60_000;
+  const cycle = cycleFor(config);
+  const interval = config.polling.interval_minutes * 60_000;
 
   const runAndReport = async () => log({ step: "cycle", ...(await cycle.run()) });
 

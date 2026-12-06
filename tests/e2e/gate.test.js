@@ -245,23 +245,19 @@ test("requiring a known editor blocks every release until Phase 1 provides the c
   assertRefused(world, card, /editor/);
 });
 
-test("the actor and retrospective blocks appear when switched on", async (t) => {
+test("the actor appears when switched on", async (t) => {
   const { world, card } = await worldWithCard(t);
   card.body = card.body.replace("Actor: `none`", "Actor: `tester`");
-  await world.label(card, "release", {
-    vars: { MRJONES_ACTORS: "tester", MRJONES_INCLUDE_ACTOR: "true", MRJONES_INCLUDE_RETROSPECTIVE: "true" },
-  });
+  await world.label(card, "release", { vars: { MRJONES_ACTORS: "tester", MRJONES_INCLUDE_ACTOR: "true" } });
   const [task] = world.tasks;
   assert.match(task.body, /\nActor: tester\n/);
-  assert.match(task.body, /### Retrospective/);
   assert.ok(labels(task).includes("actor:tester"));
 });
 
-test("work that came from feedback never asks for more feedback", async (t) => {
+test("a card without an actor names none, even when actors are switched on", async (t) => {
   const { world, card } = await worldWithCard(t);
-  card.body = card.body.replace("Source: `jira`", "Source: `feedback`");
-  await world.label(card, "release", { vars: { MRJONES_INCLUDE_ACTOR: "true", MRJONES_INCLUDE_RETROSPECTIVE: "true" } });
-  assert.doesNotMatch(world.tasks[0].body, /Retrospective|Actor:/);
+  await world.label(card, "release", { vars: { MRJONES_INCLUDE_ACTOR: "true" } });
+  assert.doesNotMatch(world.tasks[0].body, /Actor:/);
 });
 
 test("a rejected card goes to the locker and never to Kraken", async (t) => {
