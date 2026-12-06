@@ -23,6 +23,8 @@ Datadog, Slack, feedback, signatures, last-editor checking, health monitoring, s
 # 
 <img src="images/how_it_works.png" alt="" valign="middle"/>
 
+<img src="images/connections.png" alt="What Mr Jones connects to: Jira today, Datadog, Slack and worker feedback planned" valign="middle"/>
+
 ## Security model
 
 - The local intake service has only Jira credentials, an **inbox-only** GitHub token, and the owner's already-authenticated local CLI profile. It never has a token that can create Kraken tasks.
