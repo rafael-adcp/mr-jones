@@ -170,17 +170,14 @@ export class World {
   #defaultConfig() {
     return {
       inbox_repo: INBOX,
-      coordination_repo: KRAKEN,
-      approvers: { users: ["owner"] },
       sources: [{
         name: "app",
         type: "jira",
         project: "product",
         base_url: this.jira.url,
-        interval_minutes: 0.001,
-        lookback_minutes: 15,
         jql: "project = APP ORDER BY updated DESC",
       }],
+      polling: { interval_minutes: 0.001 },
       tiers: ["light", "medium", "heavy"],
       efforts: ["low", "medium", "high"],
       llm: { runner: "pi", args: ["--model", "test-model"], timeout_seconds: 20 },

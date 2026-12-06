@@ -6,8 +6,6 @@
   "additionalProperties": false,
   "required": [
     "inbox_repo",
-    "coordination_repo",
-    "approvers",
     "sources",
     "tiers",
     "efforts",
@@ -15,55 +13,22 @@
   ],
   "properties": {
     "inbox_repo": { "$ref": "#/$defs/repository" },
-    "coordination_repo": { "$ref": "#/$defs/repository" },
-    "crew_repo": { "$ref": "#/$defs/repository" },
-    "actors": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": { "manifest_path": { "type": "string", "minLength": 1 } },
-      "default": { "manifest_path": "manifest.json" }
-    },
-    "feedback": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean", "default": false },
-        "label": { "type": "string", "default": "source:feedback" },
-        "topic_key_pattern": { "type": "string" },
-        "spike_factor": { "type": "number", "minimum": 1, "default": 3 },
-        "spike_min": { "type": "integer", "minimum": 1, "default": 20 }
-      },
-      "default": {}
-    },
-    "approvers": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["users"],
-      "properties": {
-        "users": {
-          "type": "array",
-          "minItems": 1,
-          "items": { "type": "string", "minLength": 1 }
-        },
-        "team": { "type": ["string", "null"] }
-      }
-    },
-    "release": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "require_signature": { "type": "boolean", "default": false },
-        "require_known_editor": { "type": "boolean", "default": false },
-        "include_actor": { "type": "boolean", "default": false },
-        "include_retrospective": { "type": "boolean", "default": false }
-      },
-      "default": {}
-    },
     "polling": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "catchup_window_hours": { "type": "number", "exclusiveMinimum": 0, "default": 72 }
+        "interval_minutes": {
+          "description": "How often every source is polled.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 5
+        },
+        "window_hours": {
+          "description": "How far back every poll looks. Deduplication makes repeats free, so this is how long the machine may be off without losing a ticket.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 72
+        }
       },
       "default": {}
     },
@@ -80,56 +45,6 @@
     },
     "tiers": { "$ref": "#/$defs/nonEmptyStrings" },
     "efforts": { "$ref": "#/$defs/nonEmptyStrings" },
-    "risk": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "patterns": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["name", "regex"],
-            "properties": {
-              "name": { "type": "string", "minLength": 1 },
-              "regex": { "type": "string", "minLength": 1 }
-            }
-          }
-        }
-      },
-      "default": { "patterns": [] }
-    },
-    "health": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "interval_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "active_hours": { "$ref": "#/$defs/activeHours" },
-        "poller_stale_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "approval_stale_hours": { "type": "number", "exclusiveMinimum": 0 },
-        "unclaimed_stale_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "stuck_hours": { "type": "number", "exclusiveMinimum": 0 },
-        "untriaged_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
-        "reminder_hours": { "type": "number", "exclusiveMinimum": 0 },
-        "heartbeat_stale_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "heartbeat_check_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "notify": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "desktop": { "type": "boolean" },
-            "slack_webhook": { "type": "boolean" }
-          }
-        }
-      },
-      "default": {}
-    },
-    "auto_release": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": { "rules": { "type": "array", "default": [] } },
-      "default": { "rules": [] }
-    },
     "llm": {
       "type": "object",
       "additionalProperties": false,
@@ -151,8 +66,7 @@
           "default": []
         },
         "timeout_seconds": { "type": "number", "exclusiveMinimum": 0, "default": 60 },
-        "max_output_bytes": { "type": "integer", "minimum": 1024, "maximum": 10485760, "default": 1048576 },
-        "max_retries": { "type": "integer", "minimum": 0, "default": 1 }
+        "max_output_bytes": { "type": "integer", "minimum": 1024, "maximum": 10485760, "default": 1048576 }
       },
       "default": {}
     }
@@ -180,25 +94,13 @@
     "jira": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "type", "project", "base_url", "interval_minutes", "lookback_minutes", "jql"],
+      "required": ["name", "type", "project", "base_url", "jql"],
       "properties": {
         "name": { "$ref": "#/$defs/sourceName" },
         "type": { "const": "jira" },
         "project": { "$ref": "#/$defs/project" },
         "base_url": { "type": "string", "format": "uri" },
-        "interval_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "lookback_minutes": { "type": "number", "exclusiveMinimum": 0 },
         "jql": { "type": "string", "minLength": 1 }
-      }
-    },
-    "activeHours": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "tz": { "type": "string", "minLength": 1 },
-        "days": { "type": "array", "items": { "type": "string" } },
-        "from": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
-        "to": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" }
       }
     }
   }

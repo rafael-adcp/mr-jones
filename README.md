@@ -13,12 +13,12 @@ Rejected requests go to Mr Jones' Locker.
 
 This repository implements the MVP path for one Jira ticket:
 
-1. A local service searches Jira with an overlapping JQL window through a source-specific read-only client.
-2. It fetches the issue, converts it to plain text, removes hidden content, applies the first matching rule, and searches the inbox for its source marker.
+1. Once per cycle, a local service lists the inbox's cards, open and closed, to learn which source keys are already carded. It then searches Jira over a wide window (72 hours by default) through a source-specific read-only client, and skips every ticket that already has a card.
+2. It fetches each new issue, converts it to plain text and removes hidden content.
 3. It invokes the installed `pi` CLI with only sanitized text, validates its JSON result, and creates a draft inbox issue whose `Project` is the one its source names. If triage fails, it still creates an `untriaged` card; before releasing it, write its Goal and Acceptance.
 4. An approver adds `release`; GitHub Actions validates the editable Goal and Acceptance, builds a clean task from those fields, and creates it in the coordination repository. The raw source is never copied to Kraken.
 
-Datadog, Slack, feedback, signatures, last-editor checking, health monitoring, setup automation, deployment units, retries, evals, and auto-release are deliberately deferred. Each phase adds its own modules; there are no stubs.
+Datadog, Slack, signatures, last-editor checking, health monitoring, setup automation, deployment units, retries and evals are deliberately deferred. Each phase adds its own modules; there are no stubs.
 
 # 
 <img src="images/how_it_works.png" alt="" valign="middle"/>
@@ -161,10 +161,10 @@ Mr Jones adds `--print --no-session --no-prompt-templates --no-tools`, runs `pi`
 
 Mr Jones uses Jira Cloud REST API v3's enhanced search endpoint:
 
-- [`GET /rest/api/3/search/jql`](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) for the configured JQL and lookback window;
+- [`GET /rest/api/3/search/jql`](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) for the configured JQL and window;
 - [`GET /rest/api/3/issue/{issueIdOrKey}`](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/) for issue details.
 
-The old `GET` and `POST /rest/api/3/search` endpoints are deprecated by Atlassian and must not be added to the allowlist. The enhanced endpoint is eventually consistent, which is why the service uses overlapping windows plus source-key deduplication. If a future implementation genuinely needs POST because a JQL query is too large for a URL, it must allowlist only `POST /rest/api/3/search/jql`, document the exception, and add a pre-I/O rejection test for every other write-like request.
+The old `GET` and `POST /rest/api/3/search` endpoints are deprecated by Atlassian and must not be added to the allowlist. The enhanced endpoint is eventually consistent, which is why every cycle searches the whole window again and relies on source-key deduplication. If a future implementation genuinely needs POST because a JQL query is too large for a URL, it must allowlist only `POST /rest/api/3/search/jql`, document the exception, and add a pre-I/O rejection test for every other write-like request.
 
 Prefer Jira credentials scoped to the narrowest read capability the site permits. The allowlisted client is defense in depth, not a replacement for token scoping.
 
@@ -176,7 +176,7 @@ npm run once
 npm start
 ```
 
-`npm run once` polls every source once. `npm start` repeats that at the shortest interval among the sources. With `MRJONES_DRY_RUN=true`, every write is recorded in structured logs rather than sent to GitHub.
+`npm run once` polls every source once. `npm start` repeats that every `polling.interval_minutes`, the same for every source. Each poll looks back `polling.window_hours`: a ticket already carded costs nothing, so the window is also how long the machine may be off or asleep without losing a ticket. With `MRJONES_DRY_RUN=true`, every write is recorded in structured logs rather than sent to GitHub.
 
 The tests are end to end: they run the real service and gate against a fake Jira, GitHub and triage CLI, so they keep passing when the code behind them is refactored. `npm test` fails below 100% line, branch or function coverage. No credentials, installed CLI, or internet access are required.
 
@@ -199,14 +199,14 @@ The container runs without root, capabilities or a writable filesystem, except f
 
 ## Configuration and credentials
 
-`schema/config.schema.json` covers the stable top-level configuration shape. Deferred sections are optional and retain safe defaults. `schema/triage.schema.json` is the data contract for model output.
+`schema/config.schema.json` accepts only the settings the local service reads today, and refuses to start on any other key. Each phase adds its own settings when it ships. The gate's settings, such as approvers and the coordination repository, are the inbox's variables and secrets, not `mr-jones.yml`. `schema/triage.schema.json` is the data contract for model output.
 
 Use these least-privilege boundaries:
 
 | Credential | Where it belongs | Minimum purpose |
 | --- | --- | --- |
 | Jira token | Local `.env` | Read Jira search and issue details |
-| Inbox GitHub token | Local `.env` | Read/search/create/comment/close issues in the inbox repository only |
+| Inbox GitHub token | Local `.env` | Read/create/comment/close issues in the inbox repository only |
 | Pi authentication | CLI keychain/profile outside `.env` | Tool-free local triage invocation |
 | Kraken GitHub token | GitHub Actions secret only | Create the released task in the coordination repository |
 | Card signing key | Local `.env` and Actions secret in Phase 1 | Sign and verify card provenance |
@@ -224,10 +224,9 @@ Use these least-privilege boundaries:
 The protocol and wire formats are intentionally stable from Phase 0. Later phases add their functionality without changing the ordered pipeline: `fetch → sanitize → triage → risk → card`.
 
 - Phase 1: signature verification, last-editor gate, manual draft workflow.
-- Phase 2: full deduplication, catch-up, locking, init/doctor, and service-manager examples.
+- Phase 2: Jira update comments, locking, init/doctor, and service-manager examples.
 - Phase 3: health state, heartbeat, notifications, and a dead-man switch.
 - Phase 4: triage retries and evals.
 - Phase 5: Datadog and Slack pollers.
 - Phase 6: configurable deterministic risk rules and source rendering neutralization.
-- Phase 7: actors, crew, and feedback loop.
-- Phase 8: off-by-default auto-release.
+- Phase 7: actors and crew.

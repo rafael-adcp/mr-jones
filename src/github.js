@@ -1,6 +1,9 @@
 import { isOn } from "./environment.js";
 import { log } from "./log.js";
 
+// https://docs.github.com/en/rest/issues/issues#list-repository-issues
+const PAGE_SIZE = 100;
+
 class GitHubApi {
   #token;
   // GitHub Actions sets this variable itself.
@@ -110,9 +113,16 @@ export class Repository {
     this.#api = api;
   }
 
-  async search(phrase) {
-    const query = encodeURIComponent(`repo:${this.#name} is:issue "${phrase}"`);
-    return (await this.#api.get(`/search/issues?q=${query}`)).items;
+  /** Every issue, open or closed, page by page until a page comes back short. */
+  async issues() {
+    const issues = [];
+    let batch;
+    do {
+      const page = issues.length / PAGE_SIZE + 1;
+      batch = await this.#api.get(`/repos/${this.#name}/issues?state=all&per_page=${PAGE_SIZE}&page=${page}`);
+      issues.push(...batch);
+    } while (batch.length === PAGE_SIZE);
+    return issues;
   }
 
   async issue(number) {
